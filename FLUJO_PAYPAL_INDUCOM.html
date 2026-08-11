@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flujo operativo · Pagos PayPal sobre cotizaciones HubSpot · Grupo Inducom</title>
+<style>
+  :root{
+    --ink:#10202E;
+    --ink-soft:#3E5567;
+    --paper:#E4EAED;
+    --panel:#F8FAFB;
+    --rule:#B7C5CD;
+    --line:#7E96A4;
+    --steel:#2F5D7C;
+    --steel-fill:#DDE8EF;
+    --teal:#0E6E62;
+    --teal-fill:#D6EAE6;
+    --amber:#8A6008;
+    --amber-fill:#F4E9D2;
+    --halt:#8E271F;
+    --halt-fill:#F2DEDB;
+    --mono:ui-monospace,"SFMono-Regular","SF Mono","Cascadia Mono","Roboto Mono",Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);
+    line-height:1.5;
+    background-image:
+      linear-gradient(to right,rgba(126,150,164,.14) 1px,transparent 1px),
+      linear-gradient(to bottom,rgba(126,150,164,.14) 1px,transparent 1px);
+    background-size:28px 28px;
+  }
+
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px 72px}
+
+  /* ---------- cabecera ---------- */
+  header{padding:44px 0 26px;border-bottom:2px solid var(--ink)}
+  .eyebrow{
+    font-family:var(--mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;
+    color:var(--ink-soft);margin:0 0 14px
+  }
+  h1{
+    font-family:var(--mono);font-weight:600;font-size:clamp(23px,4.4vw,40px);
+    letter-spacing:-.02em;line-height:1.12;margin:0 0 12px;max-width:19ch
+  }
+  .lede{margin:0;max-width:62ch;color:var(--ink-soft);font-size:15px}
+  .meta{
+    display:flex;flex-wrap:wrap;gap:6px 26px;margin-top:22px;
+    font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--ink-soft)
+  }
+  .meta b{color:var(--ink);font-weight:600}
+
+  /* ---------- navegación ---------- */
+  nav{
+    display:flex;flex-wrap:wrap;gap:0;margin:0;
+    border-bottom:1px solid var(--rule);position:sticky;top:0;z-index:20;
+    background:var(--paper);
+  }
+  nav button{
+    appearance:none;border:0;border-bottom:2px solid transparent;background:none;
+    font-family:var(--mono);font-size:12px;letter-spacing:.05em;color:var(--ink-soft);
+    padding:15px 16px 13px;cursor:pointer;white-space:nowrap
+  }
+  nav button .idx{opacity:.5;margin-right:8px}
+  nav button:hover{color:var(--ink)}
+  nav button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
+  nav button:focus-visible{outline:2px solid var(--steel);outline-offset:-2px}
+
+  /* ---------- vista ---------- */
+  .view{display:none;padding-top:30px}
+  .view.on{display:block}
+  h2{
+    font-family:var(--mono);font-size:16px;font-weight:600;letter-spacing:.01em;
+    margin:0 0 8px
+  }
+  .view > p.intro{margin:0 0 22px;max-width:70ch;color:var(--ink-soft);font-size:14.5px}
+
+  /* ---------- barra de control · elemento distintivo ---------- */
+  .rail{
+    display:flex;flex-wrap:wrap;align-items:center;gap:14px 26px;
+    border:1px solid var(--rule);border-left:5px solid var(--halt);
+    background:var(--panel);padding:12px 16px;margin:0 0 22px
+  }
+  .rail .count{font-family:var(--mono);font-size:12px;letter-spacing:.04em;color:var(--ink-soft)}
+  .rail .count b{
+    font-size:19px;color:var(--halt);font-weight:600;
+    margin-right:7px;vertical-align:-1px
+  }
+  .toggle{display:inline-flex;align-items:center;gap:9px;cursor:pointer;
+    font-family:var(--mono);font-size:12px;letter-spacing:.03em;color:var(--ink)}
+  .toggle input{width:15px;height:15px;accent-color:var(--halt);cursor:pointer;margin:0}
+
+  /* ---------- lienzo ---------- */
+  .canvas{
+    border:1px solid var(--rule);background:var(--panel);
+    overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch
+  }
+  .canvas svg{display:block;width:100%;min-width:760px;height:auto}
+
+  .node{cursor:pointer}
+  .node rect,.node polygon{transition:opacity .18s ease,stroke-width .18s ease}
+  .node:focus{outline:none}
+  .node:focus-visible rect,.node:focus-visible polygon{stroke-width:3.5}
+  .node:hover rect,.node:hover polygon{stroke-width:3}
+  .node text{font-family:var(--sans);font-size:12.5px;pointer-events:none}
+  .node .tag{font-family:var(--mono);font-size:9.5px;letter-spacing:.11em;text-transform:uppercase}
+  .edge{fill:none;stroke:var(--line);stroke-width:1.6}
+  .edge.exit{stroke:var(--halt);stroke-dasharray:5 4}
+  .edge.loop{stroke:var(--amber);stroke-dasharray:3 4}
+  .elabel{font-family:var(--mono);font-size:10px;letter-spacing:.05em;fill:var(--ink-soft)}
+
+  /* modo "solo compuertas" */
+  .canvas.guards .node:not(.is-guard):not(.is-halt){opacity:.17}
+  .canvas.guards .edge:not(.exit){opacity:.17}
+  .canvas.guards .elabel{opacity:.3}
+  .node.sel rect,.node.sel polygon{stroke-width:3.5}
+
+  /* ---------- panel de detalle ---------- */
+  .detail{
+    margin-top:-1px;border:1px solid var(--rule);background:var(--panel);
+    padding:18px 20px;min-height:104px
+  }
+  .detail .dtag{
+    font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--ink-soft);margin:0 0 6px
+  }
+  .detail h3{font-family:var(--mono);font-size:14.5px;font-weight:600;margin:0 0 8px}
+  .detail p{margin:0 0 8px;font-size:14px;max-width:78ch;color:var(--ink-soft)}
+  .detail p:last-child{margin-bottom:0}
+  .detail code{font-family:var(--mono);font-size:12.5px;background:#E8EDF0;padding:1px 5px;color:var(--ink)}
+  .detail .ph{color:var(--ink-soft);font-size:13.5px;font-style:italic}
+
+  /* ---------- leyenda ---------- */
+  .legend{display:flex;flex-wrap:wrap;gap:9px 22px;margin:18px 0 0}
+  .legend span{
+    display:inline-flex;align-items:center;gap:8px;
+    font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--ink-soft)
+  }
+  .sw{width:15px;height:15px;border:2px solid var(--ink);display:inline-block}
+  .sw.step{background:#fff;border-color:var(--ink)}
+  .sw.gate{background:var(--amber-fill);border-color:var(--amber)}
+  .sw.halt{background:var(--halt-fill);border-color:var(--halt)}
+  .sw.data{background:var(--steel-fill);border-color:var(--steel)}
+  .sw.ok{background:var(--teal-fill);border-color:var(--teal)}
+
+  /* ---------- notas ---------- */
+  .notes{margin:30px 0 0;border-top:1px solid var(--rule);padding-top:20px}
+  .notes h3{font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--ink-soft);font-weight:600;margin:0 0 12px}
+  .notes ul{margin:0;padding-left:18px;max-width:78ch}
+  .notes li{margin-bottom:7px;font-size:14px;color:var(--ink-soft)}
+  .notes li b{color:var(--ink)}
+  .notes code{font-family:var(--mono);font-size:12.5px;color:var(--ink)}
+
+  footer{
+    margin-top:56px;border-top:2px solid var(--ink);padding-top:16px;
+    font-family:var(--mono);font-size:11px;letter-spacing:.05em;color:var(--ink-soft);
+    display:flex;flex-wrap:wrap;gap:6px 24px;justify-content:space-between
+  }
+
+  @media (max-width:640px){
+    header{padding-top:30px}
+    .rail{flex-direction:column;align-items:flex-start;gap:10px}
+    nav button{padding:13px 11px 11px;font-size:11px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none !important}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <p class="eyebrow">Grupo Inducom · Documento operativo complementario</p>
+  <h1>Flujo de pagos PayPal sobre cotizaciones de HubSpot</h1>
+  <p class="lede">Seis vistas del mismo sistema. Cada compuerta marcada en rojo es un punto donde el flujo se detiene a propósito: son las que evitan que se cobre un monto obsoleto, que se cobre dos veces o que la automatización reaccione a sus propios cambios sin parar.</p>
+  <div class="meta">
+    <span><b>Arquitectura</b> HubSpot · n8n · Supabase · PayPal</span>
+    <span><b>Versión</b> 1.1</span>
+    <span><b>Ventana</b> 8 → 14 de agosto de 2026</span>
+    <span><b>Entorno</b> Sandbox durante el desarrollo · corte a producción el 14</span>
+    <span><b>Complementa</b> PLAN_MAESTRO_PAYPAL_HUBSPOT_INDUCOM.md · CRONOGRAMA_PAYPAL_INDUCOM.xlsx</span>
+  </div>
+</header>
+
+<nav id="nav" role="tablist" aria-label="Vistas del flujo"></nav>
+
+<main id="views"></main>
+
+<footer>
+  <span>Toque cualquier bloque del diagrama para ver su detalle.</span>
+  <span>Grupo Inducom · cierre máximo viernes 14 de agosto de 2026</span>
+</footer>
+
+</div>
+
+<script>
+/* ===========================================================
+   Datos de los diagramas.
+   Tipos de nodo: step · gate · halt · data · ok · ext
+   Aristas: main (continúa) · exit (termina) · loop (retorno)
+   =========================================================== */
+
+const N = (id,x,y,w,h,type,tag,label,detail)=>({id,x,y,w,h,type,tag,label,detail});
+
+const VIEWS = [
+{
+  id:'arq', nav:'Arquitectura',
+  title:'Cómo se reparten las responsabilidades',
+  intro:'Ninguna capa hace el trabajo de otra. HubSpot es el documento comercial, Supabase es el estado técnico, n8n decide y PayPal solo mueve el dinero.',
+  vb:[0,0,1060,700],
+  nodes:[
+    N('hs',60,40,260,150,'ext','HubSpot','Deal · Quote · Line Items','El Deal porta el link de pago y el estado; la Quote porta el monto y el hs_status. La plantilla HubL renderiza el botón leyendo la propiedad del Deal. Regla: 1 Deal = 1 Quote.'),
+    N('n8n',370,40,260,590,'step','n8n · orquestador','9 workflows especializados','No existe un workflow gigante. W1 sincroniza, W2 reconcilia órdenes, W3 actualiza el link y republica, W4 resuelve el Smart Link, W5 valida la captura, W6 recibe webhooks, W7 registra el pago, W8 y W9 propagan a perfil de cliente y CRM.'),
+    N('sb',700,40,260,240,'data','Supabase','Verdad operativa','Responde sin consultar a nadie: si la cotización fue procesada, qué versión económica tiene, qué orden está vigente, cuánto hay que cobrar, si ya se pagó y qué eventos se procesaron. Cinco tablas más el log de auditoría.'),
+    N('pp',700,330,260,150,'ext','PayPal','Orders v2 · Webhooks','Crea, actualiza y captura órdenes. Nunca sabe si la cotización sigue vigente: esa validación es de Inducom, del lado del servidor, antes de capturar.'),
+    N('cli',60,250,260,110,'step','Cliente','Abre la cotización y paga','Solo ve la cotización de HubSpot y el botón de pago. Nunca escribe el monto. El navegador jamás habla directo con PayPal ni con Supabase.'),
+    N('por',700,540,260,110,'ok','Fase 3','Portal de Clientes','No se desarrolla ahora. El modelo de datos queda preparado: cada pago crea o actualiza un perfil de cliente en estado ELIGIBLE, que es el insumo del portal.'),
+    N('tpl',60,420,260,110,'step','Plantilla HubL','Botón condicional','Muestra el botón solo si la propiedad del Deal difiere del link de respaldo. No calcula el monto: solo enlaza.')
+  ],
+  edges:[
+    {from:'hs',to:'n8n',kind:'main',label:'evento de publicación',route:'rl'},
+    {from:'n8n',to:'hs',kind:'loop',label:'PATCH propiedades',route:'lr-up'},
+    {from:'n8n',to:'sb',kind:'main',label:'estado',route:'rl'},
+    {from:'n8n',to:'pp',kind:'main',label:'órdenes',route:'rl-down'},
+    {from:'pp',to:'n8n',kind:'loop',label:'webhooks',route:'lr-down'},
+    {from:'cli',to:'n8n',kind:'main',label:'clic en pagar',route:'rl'},
+    {from:'sb',to:'por',kind:'main',label:'perfiles',route:'around-r'},
+    {from:'tpl',to:'cli',kind:'main',label:'',route:'up'}
+  ]
+},
+{
+  id:'sync', nav:'Flujo principal',
+  title:'De la cotización publicada al estado sincronizado',
+  intro:'Este es el camino que recorre cada evento de cotización. Las salidas de la izquierda son terminaciones intencionales: el flujo se detiene ahí y no toca PayPal.',
+  vb:[0,0,1000,1215],
+  nodes:[
+    N('ev',360,20,280,58,'step','Entrada','Evento de cotización','Llega por webhook desde un workflow de HubSpot. Del payload solo se usa el identificador de la cotización.'),
+    N('get',360,118,280,58,'step','Paso 1','GET Quote contra la API','Regla dura: recibir un webhook no significa que la cotización esté publicada. Siempre se vuelve a consultar el estado real antes de decidir nada.'),
+    N('g1',360,216,280,66,'gate','Compuerta 1','¿hs_status = APPROVAL_NOT_NEEDED?','Única puerta de entrada del sistema. Para Inducom ese estado significa cotización publicada y disponible para el cliente. Ningún otro estado ejecuta lógica PayPal.'),
+    N('h1',60,220,240,58,'halt','Fin','Registrar estado y terminar','Se guarda el hs_status observado para diagnóstico. No se crea orden, no se hace PATCH, no se toca el link de pago.'),
+    N('g2',360,322,280,58,'gate','Compuerta 2','¿La cotización ya está pagada?','Una cotización pagada es terminal en el MVP. No admite órdenes nuevas ni un segundo cobro.'),
+    N('h2',60,322,240,58,'halt','Fin','Ya pagada','Se termina en silencio. Los reembolsos son alcance de Fase 2.'),
+    N('g3',360,420,280,58,'gate','Compuerta 3','¿Se obtuvo el lock en Supabase?','Un lock con vencimiento de 120 segundos impide que dos ejecuciones simultáneas procesen la misma cotización. Si expira por una caída, se libera solo.'),
+    N('h3',60,420,240,58,'halt','Fin','Otra ejecución en curso','Se registra y se termina. Si había cambios, el siguiente evento los procesará.'),
+    N('ctx',360,518,280,58,'step','Paso 2','Deal · Company · Contact · Line Items','Se reúne el contexto completo. Los line items se leen en lote para no agotar el límite de peticiones de HubSpot.'),
+    N('eco',360,616,280,58,'step','Paso 3','Motor económico único','Una sola función reproduce la lógica de la plantilla de Inducom: subtotal, descuentos, impuestos y total. No se duplica el cálculo en ningún workflow.'),
+    N('g4',360,714,280,66,'gate','Compuerta 4','¿El total calculado coincide con HubSpot?','El monto mostrado al cliente, el calculado por n8n y el almacenado en Supabase tienen que ser el mismo número. Tolerancia: cero.'),
+    N('h4',60,718,240,58,'halt','Error','TOTAL_MISMATCH · alerta crítica','El pago se detiene por completo. Es el error más grave del sistema: significa que el motor económico no reproduce la plantilla.'),
+    N('snap',360,820,280,58,'step','Paso 4','Snapshot normalizado','Orden estable de claves, importes a dos decimales, line items ordenados por SKU y metadatos de HubSpot excluidos. Nunca se compara el JSON crudo.'),
+    N('fp',360,918,280,58,'step','Paso 5','Dos huellas SHA-256','La huella económica cubre productos, cantidades, precios, descuentos, impuestos y totales. La huella de metadata cubre los datos del cliente. Cambiar un teléfono no debe costar una orden nueva.'),
+    N('dec',360,1016,280,58,'step','Paso 6','Decisión','Siete puertas evalúan qué hacer: nada, actualizar solo metadata, confirmar una republicación propia, crear, reconciliar o reparar el link.'),
+    N('ok',360,1114,280,58,'ok','Salida','Acción resuelta y registrada','Toda decisión queda escrita en el log con su identificador de correlación, de modo que la historia completa de una versión de pago se reconstruye con una sola consulta.')
+  ],
+  edges:[
+    {from:'ev',to:'get',kind:'main'},
+    {from:'get',to:'g1',kind:'main'},
+    {from:'g1',to:'h1',kind:'exit',label:'no'},
+    {from:'g1',to:'g2',kind:'main',label:'sí'},
+    {from:'g2',to:'h2',kind:'exit',label:'sí'},
+    {from:'g2',to:'g3',kind:'main',label:'no'},
+    {from:'g3',to:'h3',kind:'exit',label:'no'},
+    {from:'g3',to:'ctx',kind:'main',label:'sí'},
+    {from:'ctx',to:'eco',kind:'main'},
+    {from:'eco',to:'g4',kind:'main'},
+    {from:'g4',to:'h4',kind:'exit',label:'no'},
+    {from:'g4',to:'snap',kind:'main',label:'sí'},
+    {from:'snap',to:'fp',kind:'main'},
+    {from:'fp',to:'dec',kind:'main'},
+    {from:'dec',to:'ok',kind:'main'}
+  ]
+},
+{
+  id:'loop', nav:'Anti-loop',
+  title:'Por qué el sistema no reacciona sin parar a sus propios cambios',
+  intro:'Cambiar el link obliga a despublicar y volver a publicar la cotización, y eso genera un evento nuevo. Cuatro barreras hacen que ese segundo evento termine sin producir nada.',
+  vb:[0,-40,1000,930],
+  nodes:[
+    N('wh',360,20,280,58,'step','Entrada','Webhook de cotización publicada','Puede venir de una publicación real del comercial o de la republicación que causó el propio sistema. A esta altura son indistinguibles.'),
+    N('b4',360,118,280,66,'gate','Barrera 4','¿Se llegó a 3 intentos de republicación?','Corte duro. Es la última defensa: si las tres barreras anteriores fallaron por un error de diseño, esta detiene el ciclo de todos modos.'),
+    N('h4',60,122,240,58,'halt','Alto','REPUBLISH_LOOP_DETECTED','Se marca error, se apaga la bandera de republicación y se alerta al responsable. El contador solo vuelve a cero cuando una republicación se confirma bien.'),
+    N('b3',360,224,280,66,'gate','Barrera 3','¿Hay una republicación en curso?','La bandera republish_in_progress es la afirmación explícita "este webhook lo causé yo". Se enciende antes de tocar HubSpot, nunca después.'),
+    N('b2',360,330,280,66,'gate','Barrera 2','¿La huella coincide y el link del Deal es el esperado?','Después de republicar, el link real y el esperado son idénticos y nada económico cambió. No queda nada por hacer.'),
+    N('conf',60,334,240,58,'ok','Cierre','Confirmar y marcar sincronizado','Se apaga la bandera, se reinicia el contador y se sube la versión del link. No se genera nada nuevo en PayPal. Aquí muere el ciclo.'),
+    N('b1',360,436,280,66,'gate','Barrera 1','¿La huella económica cambió?','Corta la gran mayoría de los casos. Si nada económico cambió, no hay razón para tocar PayPal, cambiar el link ni republicar.'),
+    N('noop',60,440,240,58,'ok','Sin acción','Solo actualizar la marca de tiempo','Se refrescan hs_status, metadata y logs. No se crea orden, no se hace PATCH, no se despublica, no se republica.'),
+    N('rec',360,542,280,58,'step','Reconciliar','Consultar la orden real en PayPal','Nunca se decide sobre el estado almacenado. Se consulta el estado real: CREATED admite PATCH del monto; APPROVED se reemplaza; COMPLETED no se toca.'),
+    N('lnk',360,640,280,66,'gate','Compuerta','¿Cambia el valor del link?','Con el Smart Link estable la respuesta casi siempre es no, porque el link se deriva del número de cotización y no del identificador de la orden.'),
+    N('nol',60,644,240,58,'ok','Sin republicar','Actualizar orden y terminar','El monto de la orden cambió detrás del mismo link. El cliente no nota nada y la cotización nunca se despublica.'),
+    N('rep',360,748,280,58,'step','Ciclo','Despublicar · actualizar Deal · publicar','Se ejecuta en ese orden y solo después de haber escrito en Supabase el link esperado. Invertir ese orden es exactamente lo que produce el loop infinito.')
+  ],
+  edges:[
+    {from:'wh',to:'b4',kind:'main'},
+    {from:'b4',to:'h4',kind:'exit',label:'sí'},
+    {from:'b4',to:'b3',kind:'main',label:'no'},
+    {from:'b3',to:'b2',kind:'main',label:'sí'},
+    {from:'b3',to:'b1',kind:'main',label:'no',route:'skip'},
+    {from:'b2',to:'conf',kind:'exit',label:'sí'},
+    {from:'b2',to:'b1',kind:'main',label:'no'},
+    {from:'b1',to:'noop',kind:'exit',label:'no'},
+    {from:'b1',to:'rec',kind:'main',label:'sí'},
+    {from:'rec',to:'lnk',kind:'main'},
+    {from:'lnk',to:'nol',kind:'exit',label:'no'},
+    {from:'lnk',to:'rep',kind:'main',label:'sí'},
+    {from:'rep',to:'wh',kind:'loop',label:'genera un evento nuevo',route:'loopback'}
+  ]
+},
+{
+  id:'pago', nav:'Pago y captura',
+  title:'Dos validaciones completas antes de mover un dólar',
+  intro:'La primera ocurre cuando el cliente hace clic y evita que llegue a PayPal con un monto viejo. La segunda ocurre al volver y evita que se capture una orden que dejó de ser válida mientras pagaba.',
+  vb:[0,0,1000,1000],
+  nodes:[
+    N('cli',360,20,280,58,'step','Cliente','Clic en el botón de la cotización','El enlace apunta a un dominio de Inducom con el número de cotización y un token de 192 bits, no a PayPal directamente.'),
+    N('res',360,118,280,58,'step','Resolutor','Buscar por número y token','La consulta devuelve cero filas si el token no coincide. No se distingue entre "no existe" y "token inválido", para que nadie pueda enumerar cotizaciones.'),
+    N('g0',360,216,280,58,'gate','Compuerta','¿Token válido y cotización cobrable?','Se descartan de entrada las pagadas, las que están en error y las que tienen una republicación en curso.'),
+    N('h0',60,216,240,58,'halt','Alto','Mensaje al cliente, sin pago','404 genérico si el token falla; mensaje claro si ya está pagada, si venció o si conviene reintentar en un minuto.'),
+    N('jit',360,314,280,66,'gate','Validación Just-In-Time','Siete verificaciones antes de redirigir','Existencia, hs_status en vivo, estado de sincronización, huella recalculada, total, estado real de la orden y vigencia de la versión.'),
+    N('rec',60,318,240,58,'step','Reconciliar','Actualizar antes de dejar pagar','Si HubSpot cambió y el webhook aún no se procesó, se reconcilia en línea. Es la garantía de que nadie paga un monto obsoleto por un webhook retrasado.'),
+    N('pp',360,412,280,58,'ext','PayPal','El cliente aprueba el pago','Redirección a la orden vigente. El cliente ve el monto exacto de la cotización publicada en ese instante.'),
+    N('ret',360,510,280,58,'step','Retorno','Vuelve al sitio de Inducom','Los parámetros que trae el navegador se tratan como no confiables. Todo se revalida contra Supabase.'),
+    N('pre',360,608,280,80,'gate','Validación pre-captura','Once condiciones, todas obligatorias','Cotización existente y publicada, no vencida, orden vigente, versión y huella coincidentes, moneda y monto exactos, no pagada, versión no reemplazada y orden efectivamente aprobada.'),
+    N('hno',60,616,240,64,'halt','Alto','NO CAPTURE · no se cobra nada','Si falla una sola condición no hay cobro. El cliente ve un mensaje neutro y el detalle técnico queda en el log, no en la pantalla.'),
+    N('cap',360,720,280,58,'step','Captura','POST con identificador idempotente','La clave se deriva de la cotización y la versión, así que reintentar devuelve la misma captura en lugar de crear una segunda.'),
+    N('okp',360,818,280,58,'ok','Resultado','Pago capturado','A partir de aquí el pago es un hecho consumado: se registra siempre, aunque falle cualquier sincronización posterior.'),
+    N('sup',360,916,280,58,'halt','Escenario crítico','La cotización cambia durante el checkout','El comercial edita mientras el cliente aprueba. La versión anterior queda reemplazada, la captura se rechaza y el cliente vuelve a abrir el mismo enlace, que ya lo lleva al monto nuevo.')
+  ],
+  edges:[
+    {from:'cli',to:'res',kind:'main'},
+    {from:'res',to:'g0',kind:'main'},
+    {from:'g0',to:'h0',kind:'exit',label:'no'},
+    {from:'g0',to:'jit',kind:'main',label:'sí'},
+    {from:'jit',to:'rec',kind:'exit',label:'desfase'},
+    {from:'jit',to:'pp',kind:'main',label:'consistente'},
+    {from:'pp',to:'ret',kind:'main'},
+    {from:'ret',to:'pre',kind:'main'},
+    {from:'pre',to:'hno',kind:'exit',label:'falla una'},
+    {from:'pre',to:'cap',kind:'main',label:'pasan las once'},
+    {from:'cap',to:'okp',kind:'main'},
+    {from:'okp',to:'sup',kind:'main',label:'caso a probar'}
+  ]
+},
+{
+  id:'post', nav:'Después del pago',
+  title:'El pago como evento reutilizable',
+  intro:'Confirmar el cobro es solo el principio. El mismo evento alimenta el CRM y construye la base de clientes que sostendrá el Portal de Clientes.',
+  vb:[0,0,1000,890],
+  nodes:[
+    N('wh',360,20,280,58,'ext','PayPal','Webhook de captura completada','PayPal reintenta si no recibe respuesta, así que el endpoint responde rápido y procesa después.'),
+    N('sig',360,118,280,58,'gate','Compuerta 1','¿La firma es válida?','Se verifica contra PayPal y se comprueba que el certificado venga de un dominio de PayPal. Un webhook sin firma válida no modifica ningún estado, jamás.'),
+    N('hsig',60,118,240,58,'halt','Alto','Guardar sin procesar · alerta','El evento queda registrado como no verificado. Se alerta al responsable: puede ser un intento de suplantación.'),
+    N('ins',360,216,280,58,'step','Paso 1','Insertar el evento','El identificador de evento es único en la base. La idempotencia es declarativa: aunque el orquestador se equivoque, la base rechaza el duplicado.'),
+    N('gdup',360,314,280,58,'gate','Compuerta 2','¿El evento ya se había recibido?','Un duplicado se responde con éxito y se termina, sin efectos adicionales.'),
+    N('hdup',60,314,240,58,'halt','Fin','Duplicado · sin efectos','Comportamiento esperado, no un error. PayPal reenvía por diseño.'),
+    N('res',360,412,280,58,'step','Paso 2','Resolver a qué cotización pertenece','Por identificador de orden y, si no resuelve, por el identificador propio que viaja en la orden. Un pago sin cotización identificable se conserva y se alerta: nunca se descarta.'),
+    N('tx',360,510,280,74,'step','Paso 3','Registrar en una sola transacción','Crear o actualizar el perfil del cliente, insertar el pago y marcar la cotización como pagada ocurren juntos o no ocurren. Los agregados del cliente se calculan dentro de la misma transacción para evitar carreras.'),
+    N('ded',60,510,240,74,'gate','Deduplicación','Contacto de HubSpot, luego correo','Nunca por nombre: "Juan Pérez" no identifica a nadie. Si dos perfiles parecen la misma persona pero difieren en correo e identificador, se marcan para revisión y no se fusionan solos.'),
+    N('hs',360,614,280,58,'step','Paso 4','Actualizar el Deal en HubSpot','Estado de pago, identificadores de orden y captura, monto, fecha y versión. Si HubSpot falla, el pago ya está registrado: se reintenta la sincronización, nunca se revierte el cobro.'),
+    N('perf',360,712,280,58,'ok','Paso 5','Perfil de cliente en estado elegible','Primera capa de la base general de clientes de Inducom. Acumula número de pagos y monto total.'),
+    N('por',360,810,280,58,'ok','Fase 3','Insumo del Portal de Clientes','La invitación automática no se activa en este proyecto: el perfil queda elegible y ahí termina. Encenderla es una decisión de negocio posterior.')
+  ],
+  edges:[
+    {from:'wh',to:'sig',kind:'main'},
+    {from:'sig',to:'hsig',kind:'exit',label:'no'},
+    {from:'sig',to:'ins',kind:'main',label:'sí'},
+    {from:'ins',to:'gdup',kind:'main'},
+    {from:'gdup',to:'hdup',kind:'exit',label:'sí'},
+    {from:'gdup',to:'res',kind:'main',label:'no'},
+    {from:'res',to:'tx',kind:'main'},
+    {from:'tx',to:'ded',kind:'exit',label:'consulta'},
+    {from:'tx',to:'hs',kind:'main'},
+    {from:'hs',to:'perf',kind:'main'},
+    {from:'perf',to:'por',kind:'main'}
+  ]
+},
+{
+  id:'entornos', nav:'Sandbox → Producción',
+  title:'Cómo se llega a la cuenta principal sin arriesgarla',
+  intro:'Todo el desarrollo ocurre contra la cuenta de PayPal Sandbox. La cuenta principal no recibe una sola llamada hasta que los 24 casos bloqueantes estén en verde. El paso a producción no es un despliegue: es una prueba con dinero real de un dólar, supervisada, sobre una cotización creada para eso.',
+  vb:[0,0,1000,850],
+  nodes:[
+    N('dev',360,20,280,58,'step','Días 1 a 5','Desarrollo contra PayPal Sandbox','Credenciales de sandbox ya disponibles. Órdenes, capturas y webhooks son de mentira: ningún error del desarrollo puede cobrarle a un cliente ni ensuciar el historial de la cuenta principal.'),
+    N('guard',60,20,240,74,'gate','Barrera de desarrollo','Solo Deals del pipeline de pruebas','El sandbox aísla el dinero, no el CRM. HubSpot sigue siendo el portal productivo, con cotizaciones reales de clientes reales. Durante el desarrollo, el workflow de ingesta procesa únicamente los Deals de un pipeline de pruebas: despublicar la cotización de un cliente por error no tendría vuelta atrás.'),
+    N('qa',360,128,280,58,'step','Viernes 14 · mañana','Los 32 casos, todos en sandbox','Funcional, seguridad, concurrencia y reconciliación. Es la última oportunidad de equivocarse gratis.'),
+    N('g1',360,226,280,58,'gate','Compuerta 1','¿Los 24 casos bloqueantes pasan?','Los casos 25 a 32 pueden quedar con riesgo documentado. Los 24 primeros, no: cada uno describe una forma concreta de cobrar mal.'),
+    N('h1',60,226,240,58,'halt','Alto','No hay corte a producción','El sistema se queda en sandbox. Es un retraso, no un incidente.'),
+    N('cut',360,324,280,74,'step','Corte','Cambiar a las credenciales de la cuenta principal','Cambian el identificador y el secreto de la aplicación, el identificador del webhook y la URL base de la API. El identificador del webhook es distinto en cada entorno: si no se cambia, la verificación de firma rechaza absolutamente todo y no entra ni un pago.'),
+    N('mark',720,324,240,74,'data','Supabase','Cada fila queda marcada por entorno','Las órdenes de sandbox y las de producción conviven en la misma base, pero con una marca que las separa. Una orden de sandbox nunca puede capturarse en producción, ni al revés. La restricción de un Deal por cotización pasa a considerar también el entorno.'),
+    N('g2',360,432,280,58,'gate','Compuerta 2','¿El webhook de producción verifica firma?','Se prueba con un evento real antes de tocar una cotización. Si la firma no valida, no se avanza.'),
+    N('h2',60,432,240,74,'halt','Alto','Volver a sandbox','El corte se revierte cambiando variables de entorno. Ninguna cotización de cliente se vio afectada, porque el disparo sigue apagado.'),
+    N('smoke',360,530,280,74,'step','Prueba de humo','Una cotización real de USD 1,00','Creada para esta prueba, en un Deal identificado como tal, pagada por alguien de Inducom. El dólar entra de verdad y la comisión de PayPal se lo come casi entero: ese es el costo de la prueba, y conviene darlo por gastado en lugar de reembolsarlo.'),
+    N('chg',720,530,240,74,'step','Y además','Cambiar de USD 1,00 a 2,00 antes de pagar','La parte que realmente importa. Pagar un dólar solo prueba el camino feliz; cambiar el monto con la cotización ya publicada prueba el ciclo de republicación y el anti-loop sobre el portal productivo, que es donde vive el riesgo.'),
+    N('g3',360,638,280,74,'gate','Compuerta 3','¿El dólar quedó registrado en las cinco tablas y en el Deal?','Pago, versión de orden, evento, perfil de cliente y log de auditoría. Si el dinero entró pero el registro no cuadra, el problema es peor que si no hubiera entrado.'),
+    N('h3',60,638,240,74,'halt','Alto','Desactivar el disparo','El sistema queda desplegado pero inerte. El dólar cobrado se queda cobrado: el rollback nunca revierte un pago, revierte la automatización.'),
+    N('go',360,746,280,58,'ok','Go-live','Operación normal supervisada','Primeras 24 horas con revisión cada dos horas y conciliación manual del primer día.')
+  ],
+  edges:[
+    {from:'dev',to:'guard',kind:'exit',label:'filtra'},
+    {from:'dev',to:'qa',kind:'main'},
+    {from:'qa',to:'g1',kind:'main'},
+    {from:'g1',to:'h1',kind:'exit',label:'no'},
+    {from:'g1',to:'cut',kind:'main',label:'sí'},
+    {from:'cut',to:'mark',kind:'main',route:'rl'},
+    {from:'cut',to:'g2',kind:'main'},
+    {from:'g2',to:'h2',kind:'exit',label:'no'},
+    {from:'g2',to:'smoke',kind:'main',label:'sí'},
+    {from:'smoke',to:'chg',kind:'main',route:'rl'},
+    {from:'smoke',to:'g3',kind:'main'},
+    {from:'g3',to:'h3',kind:'exit',label:'no'},
+    {from:'g3',to:'go',kind:'main',label:'sí'}
+  ]
+}
+];
+
+const NOTES = {
+  entornos:[
+    ['El sandbox protege el dinero, no el CRM','HubSpot no tiene un gemelo con la plantilla de cotización y el dominio conectado, así que el desarrollo se hace contra el portal real. El filtro por pipeline de pruebas es lo único que separa una prueba de una cotización de cliente despublicada sin aviso.'],
+    ['El identificador de webhook cambia con el entorno','Es el olvido más común del corte. La consecuencia no es un error visible: es que ningún pago se registra, mientras PayPal sigue cobrando con normalidad.'],
+    ['El dólar de la prueba no se reembolsa','Reembolsar ejercita un camino que este MVP no implementa: el evento se guardaría, pero la base seguiría diciendo que la cotización está pagada. Es más limpio asumir el dólar como costo de la prueba.'],
+    ['Cambiar el monto es la prueba real','Pagar un dólar prueba el camino feliz, que casi nunca falla. Cambiar de uno a dos dólares con la cotización publicada prueba el ciclo de republicación en producción, que es donde el proyecto se rompe si se va a romper.']
+  ],
+  arq:[
+    ['Regla de oro','recibir un webhook no significa que la cotización esté publicada. El estado siempre se vuelve a consultar contra la API antes de decidir.'],
+    ['Una sola verdad','HubSpot no guarda la máquina de estados técnica. Supabase sí. Mezclarlas es la forma más rápida de perder la trazabilidad de un cobro.'],
+    ['Sin secretos en el navegador','ni credenciales de PayPal, ni token de HubSpot, ni la clave privilegiada de Supabase. La captura siempre la ejecuta el servidor.']
+  ],
+  sync:[
+    ['Cuatro compuertas antes de calcular nada','estado publicado, no pagada, lock obtenido y totales coincidentes. Las cuatro terminan el flujo sin tocar PayPal.'],
+    ['Huella económica frente a huella de metadata','cambiar la cantidad de un producto genera una versión nueva. Cambiar un teléfono, no.'],
+    ['El caso que suele fallar','cambiar de producto manteniendo el mismo monto tiene que producir una huella distinta. Por eso la huella incluye SKU y nombre, no solo el total.']
+  ],
+  loop:[
+    ['El orden importa','el link esperado se escribe en Supabase antes de tocar HubSpot. Al revés, el sistema no reconoce su propia republicación y el ciclo no termina nunca.'],
+    ['Link estable, ciclo excepcional','si el link se deriva del número de cotización y no del identificador de la orden, su valor no cambia cuando cambia el monto y la republicación deja de ser rutina.'],
+    ['Nunca se despublica una cotización pagada','ni una cuya orden esté completada. Un cobro cerrado no se toca.']
+  ],
+  pago:[
+    ['El navegador no es confiable','el número de orden, el monto y el número de cotización que llegan del navegador se revalidan siempre contra la base.'],
+    ['Una orden reemplazada nunca se captura','aunque siga viva y aprobada en PayPal, porque la captura la dispara Inducom y no el cliente.'],
+    ['Si la validación falla','el mensaje al cliente es neutro y accionable. El código de error va al log, no a la pantalla.']
+  ],
+  post:[
+    ['Responder primero, procesar después','así PayPal nunca ve un tiempo de espera agotado y sus reintentos son inofensivos.'],
+    ['Ningún evento se descarta','ni el duplicado, ni el de firma inválida, ni el que no resuelve a una cotización. Todos quedan guardados; unos se procesan y otros se alertan.'],
+    ['El cobro manda','si HubSpot falla después de un pago confirmado, se reintenta la sincronización. El pago registrado no se revierte por un fallo del CRM.']
+  ]
+};
+
+/* =========================== render =========================== */
+const SVGNS='http://www.w3.org/2000/svg';
+const el=(n,a={})=>{const e=document.createElementNS(SVGNS,n);for(const k in a)e.setAttribute(k,a[k]);return e;};
+const STYLE={
+  step:{fill:'#ffffff',stroke:'var(--ink)',tag:'var(--ink-soft)'},
+  gate:{fill:'var(--amber-fill)',stroke:'var(--amber)',tag:'var(--amber)'},
+  halt:{fill:'var(--halt-fill)',stroke:'var(--halt)',tag:'var(--halt)'},
+  data:{fill:'var(--steel-fill)',stroke:'var(--steel)',tag:'var(--steel)'},
+  ext:{fill:'var(--steel-fill)',stroke:'var(--steel)',tag:'var(--steel)'},
+  ok:{fill:'var(--teal-fill)',stroke:'var(--teal)',tag:'var(--teal)'}
+};
+
+function wrapText(txt,max){
+  const words=txt.split(' ');const lines=[];let cur='';
+  for(const w of words){
+    if((cur+' '+w).trim().length>max){lines.push(cur.trim());cur=w;}
+    else cur+=' '+w;
+  }
+  if(cur.trim())lines.push(cur.trim());
+  return lines;
+}
+
+function anchors(n){
+  return{
+    t:[n.x+n.w/2,n.y], b:[n.x+n.w/2,n.y+n.h],
+    l:[n.x,n.y+n.h/2], r:[n.x+n.w,n.y+n.h/2]
+  };
+}
+
+function pathFor(e,a,b){
+  const A=anchors(a),B=anchors(b);
+  const P=(pts)=>pts.map((p,i)=>(i?'L':'M')+p[0]+' '+p[1]).join(' ');
+  if(e.kind==='exit'){                       // horizontal hacia la izquierda
+    if(Math.abs(A.l[1]-B.r[1])<3) return P([A.l,B.r]);
+    const mx=(A.l[0]+B.r[0])/2;
+    return P([A.l,[mx,A.l[1]],[mx,B.r[1]],B.r]);
+  }
+  if(e.route==='loopback'){                  // retorno por la derecha
+    const rx=a.x+a.w+150;
+    return P([A.r,[rx,A.r[1]],[rx,b.y-34],[B.t[0],b.y-34],B.t]);
+  }
+  if(e.route==='skip'){                       // salta un nodo por la derecha
+    const rx=a.x+a.w+70;
+    return P([A.r,[rx,A.r[1]],[rx,B.t[1]-22],[B.t[0],B.t[1]-22],B.t]);
+  }
+  if(e.route==='rl'){                          // izq→der entre columnas
+    const mx=(A.r[0]+B.l[0])/2-10;
+    return P([A.r,[mx,A.r[1]],[mx,B.l[1]],B.l]);
+  }
+  if(e.route==='rl-down'){
+    const mx=(A.r[0]+B.l[0])/2-13;
+    return P([[a.x+a.w,a.y+a.h*0.75],[mx,a.y+a.h*0.75],[mx,B.l[1]],B.l]);
+  }
+  if(e.route==='lr-up'){
+    const mx=(B.r[0]+A.l[0])/2+10;
+    return P([[a.x,a.y+a.h*0.25],[mx,a.y+a.h*0.25],[mx,b.y+b.h*0.75],[b.x+b.w,b.y+b.h*0.75]]);
+  }
+  if(e.route==='lr-down'){
+    const mx=(B.r[0]+A.l[0])/2+13;
+    return P([A.l,[mx,A.l[1]],[mx,b.y+b.h*0.55],[b.x+b.w,b.y+b.h*0.55]]);
+  }
+  if(e.route==='up') return P([A.t,B.b]);
+  if(e.route==='around-r'){
+    const rx=Math.max(a.x+a.w,b.x+b.w)+34;
+    return P([A.r,[rx,A.r[1]],[rx,B.r[1]],B.r]);
+  }
+  if(e.route==='vert') return P([A.b,B.t]);
+  if(Math.abs(A.b[0]-B.t[0])<3) return P([A.b,B.t]);   // vertical simple
+  const my=(A.b[1]+B.t[1])/2;
+  return P([A.b,[A.b[0],my],[B.t[0],my],B.t]);
+}
+
+function midOf(d){
+  const p=document.createElementNS(SVGNS,'path');p.setAttribute('d',d);
+  const tmp=el('svg');tmp.style.position='absolute';tmp.style.opacity='0';
+  tmp.appendChild(p);document.body.appendChild(tmp);
+  let pt={x:0,y:0};
+  try{pt=p.getPointAtLength(p.getTotalLength()*0.5);}catch(err){}
+  document.body.removeChild(tmp);
+  return pt;
+}
+
+function buildView(v){
+  const sec=document.createElement('section');
+  sec.className='view';sec.id='view-'+v.id;
+  sec.setAttribute('role','tabpanel');
+  sec.setAttribute('aria-labelledby','tab-'+v.id);
+
+  const guards=v.nodes.filter(n=>n.type==='gate').length;
+  const halts=v.nodes.filter(n=>n.type==='halt').length;
+
+  sec.innerHTML=
+    '<h2>'+v.title+'</h2><p class="intro">'+v.intro+'</p>'+
+    (guards+halts===0?'':
+    '<div class="rail">'+
+      '<span class="count"><b>'+guards+'</b>'+(guards===1?'compuerta de decisión':'compuertas de decisión')+'</span>'+
+      '<span class="count"><b>'+halts+'</b>'+(halts===1?'punto donde el flujo se detiene':'puntos donde el flujo se detiene')+'</span>'+
+      '<label class="toggle"><input type="checkbox" data-guards="'+v.id+'"> Resaltar solo las compuertas y las paradas</label>'+
+    '</div>')+
+    '<div class="canvas" id="canvas-'+v.id+'"></div>'+
+    '<div class="detail" id="detail-'+v.id+'">'+
+      '<p class="dtag">Detalle</p><p class="ph">Toque un bloque del diagrama para leer la regla que lo gobierna.</p>'+
+    '</div>'+
+    '<div class="legend">'+
+      '<span><i class="sw step"></i>Paso</span>'+
+      '<span><i class="sw gate"></i>Compuerta</span>'+
+      '<span><i class="sw halt"></i>Parada</span>'+
+      '<span><i class="sw data"></i>Sistema externo</span>'+
+      '<span><i class="sw ok"></i>Resultado</span>'+
+    '</div>'+
+    '<div class="notes"><h3>Reglas que no se negocian</h3><ul>'+
+      (NOTES[v.id]||[]).map(n=>'<li><b>'+n[0]+':</b> '+n[1]+'</li>').join('')+
+    '</ul></div>';
+
+  const canvas=sec.querySelector('.canvas');
+  const svg=el('svg',{viewBox:v.vb.join(' '),role:'img',
+    'aria-label':'Diagrama: '+v.title});
+
+  const defs=el('defs');
+  [['ar','var(--line)'],['ar-x','var(--halt)'],['ar-l','var(--amber)']].forEach(([id,c])=>{
+    const m=el('marker',{id:id+'-'+v.id,viewBox:'0 0 10 10',refX:'9',refY:'5',
+      markerWidth:'7',markerHeight:'7',orient:'auto-start-reverse'});
+    m.appendChild(el('path',{d:'M0 0 L10 5 L0 10 z',fill:c}));
+    defs.appendChild(m);
+  });
+  svg.appendChild(defs);
+
+  const byId={};v.nodes.forEach(n=>byId[n.id]=n);
+  const labels=[];
+
+  // aristas primero
+  v.edges.forEach(e=>{
+    const a=byId[e.from],b=byId[e.to];if(!a||!b)return;
+    const d=pathFor(e,a,b);
+    const cls='edge'+(e.kind==='exit'?' exit':e.kind==='loop'?' loop':'');
+    const mk=e.kind==='exit'?'ar-x':e.kind==='loop'?'ar-l':'ar';
+    svg.appendChild(el('path',{d,class:cls,'marker-end':'url(#'+mk+'-'+v.id+')'}));
+    if(e.label)labels.push([e.label,midOf(d)]);
+  });
+
+  // nodos
+  v.nodes.forEach(n=>{
+    const s=STYLE[n.type]||STYLE.step;
+    const g=el('g',{class:'node'+(n.type==='gate'?' is-guard':'')+(n.type==='halt'?' is-halt':''),
+      tabindex:'0',role:'button','aria-label':n.label});
+    g.dataset.node=n.id;
+    g.appendChild(el('rect',{x:n.x,y:n.y,width:n.w,height:n.h,rx:'2',
+      fill:s.fill,stroke:s.stroke,'stroke-width':'1.8'}));
+    if(n.type==='halt'){ // barra de tope: el elemento firma del documento
+      g.appendChild(el('rect',{x:n.x,y:n.y,width:5,height:n.h,fill:'var(--halt)'}));
+    }
+    if(n.type==='gate'){
+      g.appendChild(el('rect',{x:n.x,y:n.y,width:5,height:n.h,fill:'var(--amber)'}));
+    }
+    const tg=el('text',{x:n.x+16,y:n.y+18,class:'tag',fill:s.tag});
+    tg.textContent=n.tag;g.appendChild(tg);
+
+    const lines=wrapText(n.label,Math.floor((n.w-30)/6.6));
+    lines.slice(0,3).forEach((ln,i)=>{
+      const t=el('text',{x:n.x+16,y:n.y+38+i*16,fill:'var(--ink)'});
+      t.textContent=ln;g.appendChild(t);
+    });
+    svg.appendChild(g);
+  });
+
+  // etiquetas al final: siempre por encima de los bloques
+  labels.forEach(([txt,m])=>{
+    svg.appendChild(el('rect',{x:m.x-(txt.length*3+7),y:m.y-17,
+      width:txt.length*6+14,height:15,fill:'var(--panel)'}));
+    const t=el('text',{x:m.x,y:m.y-6,class:'elabel','text-anchor':'middle'});
+    t.textContent=txt;svg.appendChild(t);
+  });
+
+  canvas.appendChild(svg);
+
+  // interacción
+  const detail=sec.querySelector('.detail');
+  const show=n=>{
+    svg.querySelectorAll('.node.sel').forEach(x=>x.classList.remove('sel'));
+    const g=svg.querySelector('[data-node="'+n.id+'"]');if(g)g.classList.add('sel');
+    detail.innerHTML='<p class="dtag">'+n.tag+'</p><h3>'+n.label+'</h3><p>'+n.detail+'</p>';
+  };
+  svg.querySelectorAll('.node').forEach(g=>{
+    const n=byId[g.dataset.node];
+    g.addEventListener('click',()=>show(n));
+    g.addEventListener('keydown',ev=>{
+      if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();show(n);}
+    });
+  });
+  const tg2=sec.querySelector('[data-guards]');
+  if(tg2)tg2.addEventListener('change',ev=>{
+    canvas.classList.toggle('guards',ev.target.checked);
+  });
+
+  return sec;
+}
+
+const nav=document.getElementById('nav');
+const views=document.getElementById('views');
+VIEWS.forEach((v,i)=>{
+  const b=document.createElement('button');
+  b.id='tab-'+v.id;b.setAttribute('role','tab');
+  b.setAttribute('aria-controls','view-'+v.id);
+  b.setAttribute('aria-selected',i===0?'true':'false');
+  b.innerHTML='<span class="idx">'+String(i+1).padStart(2,'0')+'</span>'+v.nav;
+  b.addEventListener('click',()=>{
+    nav.querySelectorAll('button').forEach(x=>x.setAttribute('aria-selected','false'));
+    b.setAttribute('aria-selected','true');
+    views.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));
+    document.getElementById('view-'+v.id).classList.add('on');
+  });
+  nav.appendChild(b);
+  const sec=buildView(v);
+  if(i===0)sec.classList.add('on');
+  views.appendChild(sec);
+});
+</script>
+</body>
+</html>

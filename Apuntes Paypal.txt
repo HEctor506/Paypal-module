@@ -1,0 +1,24 @@
+odoo
+precio de venta de inventario =- regla de automatizacion
+
+en n8n para HubSpot
+
+-----------------------------------
+PAYPAL
+
+
+6.3
+Propiedades deal (Check)
+1. Paid link PayPal (paid_link_paypal)
+2. Estado pago PayPal (estado_pago_paypal)
+3. PayPal Order ID (paypal_order_id)
+4. PayPal Capture ID (paypal_capture_id)
+5. Monto PayPal (monto_paypal)
+6. Comisión PayPal (comision_paypal)
+7. Fecha de pago PayPal (fecha_de_pago_paypal) fecha y hora
+8. Última sincronización PayPal (ultima_sincronizacion_paypal) solo fecha
+9. Versión PayPal (version_paypal)
+10. Último error PayPal (ultimo_error_paypal)
+
+6.4
+Puede ser hecho desde la HubSpot cli
