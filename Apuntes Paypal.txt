@@ -7,6 +7,39 @@ en n8n para HubSpot
 PAYPAL
 
 
+1.3
+La causa raíz es acoplar el valor del link al identificador de la orden PayPal (que cambia cuando cambia el monto). Si en cambio el link es determinista y derivado del quote_number, el valor almacenado en el Deal es constante durante toda la vida de la cotización:
+ESTAMOS HABLANDO DE UN LINK DETERMINISTA
+ https://www.grupo-inducom.com/pago-en-paypal/?q={quote_number}&t={link_token}
+Nota: no depende del ID de la orden de PayPal.
+
+¿Mi duda es exactamente es en un caso real esto como seria?
+
+
+1.4
+Estado de creación de perfil de cliente: 
+1.Cliente pide acceso al portal
+2.admin crea la empresa en el portal y envia el codigo de invitacion
+3.el cliente recibe código y crea su perfil
+
+2.4 Principios rectores
+HubSpot administra la relación comercial y la cotización.
+hs_status = APPROVAL_NOT_NEEDED habilita el análisis PayPal.
+Supabase conserva estado técnico, versiones, eventos y trazabilidad.
+n8n orquesta; no almacena estado propio.
+PayPal procesa el pago; no es fuente de verdad del negocio.
+Una modificación de la cotización puede provocar actualización de link, despublicación y republicación.
+La automatización debe reconocer su propia republicación y evitar loops.
+Una PayPal Order obsoleta nunca debe poder capturarse.
+Un pago completado es un evento reutilizable.
+La base de clientes post-pago es el cimiento del Portal General de Clientes.
+
+
+********************  IMPLEMENTACION  ********************
+
+Propiedades de cotización
+1. hs_status = Estado de la cotización interna
+
 6.3
 Propiedades deal (Check)
 1. Paid link PayPal (paid_link_paypal)
@@ -21,4 +54,5 @@ Propiedades deal (Check)
 10. Último error PayPal (ultimo_error_paypal)
 
 6.4
-Puede ser hecho desde la HubSpot cli
+Puede ser hecho desde la HubSpot cli. Usaremos el existente proyecto de HubSpot llamado crm-ops-core.
+
