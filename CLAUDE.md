@@ -41,6 +41,15 @@
 - Definir si se usa Opción A (workflow nativo HubSpot + Operations Hub Professional) u Opción B (app privada con webhooks firmados) para disparar eventos hacia n8n (§6.6).
 - R11: fórmula de comisión PayPal no definida — permanece desactivada (`PAYPAL_FEE_ENABLED = false`) hasta aprobación de negocio.
 
+## Decisión de arquitectura (desviación autorizada del plan original)
+
+- El usuario tiene autorización para implementar la lógica de §7 (gate de `hs_status`) y §11-12 (fetch de Quote/Deal/Company/Contact/Line Items, motor económico `calculateInducomQuoteFinancials`, snapshot normalizado, fingerprints `payment_fingerprint`/`metadata_fingerprint`) directamente en **su proyecto de HubSpot CLI** (función serverless de la app privada), en vez de en un nodo Code de n8n como sugiere literalmente el plan.
+- Esto invierte el flujo de disparo respecto al §6.6 del plan: el webhook de suscripción de HubSpot ya **no apunta a n8n**, apunta directo a la función de la CLI. La función de la CLI hace de "W1" (gate + fetch + cálculo + fingerprint).
+- Cuando la función de la CLI decide que hace falta acción (crear orden PayPal, actualizar link, etc.), es ella la que hace un **HTTP POST hacia el webhook de n8n** (trigger de W2/W3/etc.), pasando ya armado `quote_payment_id`, `snapshot`, `fingerprint`, `paypal_total`. n8n arranca directo desde ahí, sin volver a consultar HubSpot ni recalcular nada.
+- Regla acordada para que esto no viole el principio de "una sola implementación, no se duplica" (§11.3 del plan): si algún workflow de n8n más adelante (p. ej. W2 `PAYPAL_ORDER_RECONCILIATION`) necesita el mismo cálculo económico, debe **llamar** a la lógica de la CLI (vía endpoint HTTP), nunca reimplementarla dentro de n8n.
+- Estado a la fecha de esta sesión: usuario tiene terminado en la CLI el equivalente a §7.2 (gate) + §11.2 (fetch de Quote/Deal/associations/line items) + está por agregar §11.3-11.5 (motor económico, validación cruzada, snapshot) y §12 (fingerprints) con el código provisto en esta sesión.
+- El usuario trabaja este proyecto de CLI en **otra sesión/instancia de Claude** distinta a esta — esta sesión (la del `PLAN_MAESTRO...md`) actúa como la referencia normativa que consulta antes de pedirle a la otra instancia que codifique.
+
 ## Notas de estilo pedidas por el usuario
 
 - Prefiere código de plantilla simple, sin condicionales innecesarias (evitar comparar contra el link genérico; solo chequear que la propiedad no esté vacía).

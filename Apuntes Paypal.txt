@@ -56,3 +56,4 @@ Propiedades deal (Check)
 6.4
 Puede ser hecho desde la HubSpot cli. Usaremos el existente proyecto de HubSpot llamado crm-ops-core.
 
+

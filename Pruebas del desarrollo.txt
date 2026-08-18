@@ -1,0 +1,5 @@
+Pruebas del desarrollo
+
+- En cualquier pipeline
+- Crear negocio por Ej. dealname: Prueba-no_pasar_erp
+- Por medio del evento de creación de deal, guardamos automáticamente el link de fallback en la propiedad "Paid link PayPal", también: "Estado pago PayPal", 

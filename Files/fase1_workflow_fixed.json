@@ -1,0 +1,406 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fase1",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [-192, -80],
+      "id": "d3ac368f-9e27-4237-9f1b-2080315f11d4",
+      "name": "Webhook",
+      "webhookId": "5e9357b4-ec72-46dd-bd33-a3f5ad217ed1"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select * from\n  payments.claim_quote_for_processing($1);\n",
+        "options": {
+          "queryReplacement": "={{ $json.body.quoteId }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [32, -80],
+      "id": "4a339c97-8fbe-438a-8058-7f805899741a",
+      "name": "Execute a SQL query",
+      "credentials": {
+        "postgres": { "id": "v9P8JMBGeEUIjnYR", "name": "Postgres account" }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 3 },
+          "conditions": [
+            {
+              "id": "7b5623bb-eeaa-4b4c-92ca-bce731c3dd2f",
+              "leftValue": "={{ $json.claimed }}",
+              "rightValue": false,
+              "operator": { "type": "boolean", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [240, -80],
+      "id": "75b2b296-39fe-4795-8fca-68bf6a204e51",
+      "name": "If"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [464, -256],
+      "id": "f15a0ea5-e83f-4ca1-a7e9-15e39b7af3d4",
+      "name": "No Operation, do nothing"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select * from payments.paypal_quote_payments\nwhere hubspot_quote_id = $1;",
+        "options": {
+          "queryReplacement": "={{ $('Webhook').item.json.body.quoteId }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [464, 16],
+      "id": "2bdf7660-1453-425d-bed2-5cc6255a4a17",
+      "name": "Execute a SQL query1",
+      "credentials": {
+        "postgres": { "id": "v9P8JMBGeEUIjnYR", "name": "Postgres account" }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "function normalizeUrl(u) {\n  return (u || '').trim().replace(/\\/+$/, '');\n}\n\nfunction decideAction({ quote, deal, row, currentFingerprint, currentMetaFingerprint }) {\n  if (quote.hs_status !== 'APPROVAL_NOT_NEEDED') return 'END_NOT_PUBLISHED';\n  if (row?.is_paid) return 'END_ALREADY_PAID';\n  if (!row) return 'CREATE_NEW';\n  if (row.republish_attempts >= 3) return 'ERROR_LOOP_DETECTED';\n\n  if (row.republish_in_progress &&\n      currentFingerprint === row.payment_fingerprint &&\n      normalizeUrl(deal.paypal_link) === normalizeUrl(row.expected_payment_link)) {\n    return 'CONFIRM_REPUBLISH';\n  }\n\n  if (currentFingerprint === row.payment_fingerprint &&\n      normalizeUrl(deal.paypal_link) === normalizeUrl(row.expected_payment_link) &&\n      row.sync_status === 'SYNCED') {\n    return currentMetaFingerprint === row.metadata_fingerprint\n      ? 'NO_ACTION_REQUIRED' : 'UPDATE_METADATA_ONLY';\n  }\n\n  if (currentFingerprint !== row.payment_fingerprint) return 'RECONCILE_PAYPAL';\n  return 'REPAIR_LINK';\n}\n\nconst body = $('Webhook').item.json.body;\nconst rows = $input.all().map(i => i.json);   // salida del nodo 4 (SELECT)\nconst row = rows[0] || null;\n\nconst action = decideAction({\n  quote: { hs_status: body.hs_status },\n  deal:  { paypal_link: body.deal.properties.paid_link_paypal },\n  row,\n  currentFingerprint: body.paymentFingerprint,\n  currentMetaFingerprint: body.metadataFingerprint,\n});\n\nreturn [{ json: { action, row, body } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [656, 16],
+      "id": "76439c45-a03d-4a89-b810-94dd1e5ef576",
+      "name": "decideAction"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 3 },
+                "conditions": [
+                  {
+                    "id": "f1743751-d595-45ad-b411-6637b8d52f9e",
+                    "leftValue": "END_NOT_PUBLISHED",
+                    "rightValue": "={{ $json.action }}",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "END_NOT_PUBLISHED"
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 3 },
+                "conditions": [
+                  {
+                    "id": "707c81eb-6a27-4939-8f87-a99bf13a2e7c",
+                    "leftValue": "END_ALREADY_PAID",
+                    "rightValue": "={{ $json.action }}",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "END_ALREADY_PAID"
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 3 },
+                "conditions": [
+                  {
+                    "id": "ccb92aae-7e7e-41a1-a7a8-5f457dfe9a56",
+                    "leftValue": "NO_ACTION_REQUIRED",
+                    "rightValue": "={{ $json.action }}",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "NO_ACTION_REQUIRED"
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 3 },
+                "conditions": [
+                  {
+                    "id": "2062673f-e71c-43bc-9158-bffe9607fa69",
+                    "leftValue": "UPDATE_METADATA_ONLY",
+                    "rightValue": "={{ $json.action }}",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "UPDATE_METADATA_ONLY"
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 3 },
+                "conditions": [
+                  {
+                    "id": "c65b07f7-936d-4873-a77b-a421fceb5b23",
+                    "leftValue": "ERROR_LOOP_DETECTED",
+                    "rightValue": "={{ $json.action }}",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "ERROR_LOOP_DETECTED"
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 3 },
+                "conditions": [
+                  {
+                    "id": "7d51c86d-ca2d-4a5b-b8c9-b5a0ab1232c7",
+                    "leftValue": "REPAIR_LINK",
+                    "rightValue": "={{ $json.action }}",
+                    "operator": { "type": "string", "operation": "equals", "name": "filter.operator.equals" }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "REPAIR_LINK"
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 3 },
+                "conditions": [
+                  {
+                    "id": "a99271ed-8c5c-44b2-a4ef-0e6079030ec4",
+                    "leftValue": "CREATE_NEW",
+                    "rightValue": "={{ $json.action }}",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "CREATE_NEW"
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 3 },
+                "conditions": [
+                  {
+                    "id": "c7e8621d-f789-47bd-aa75-73cf058fb82b",
+                    "leftValue": "RECONCILE_PAYPAL",
+                    "rightValue": "={{ $json.action }}",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "RECONCILE_PAYPAL"
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 3 },
+                "conditions": [
+                  {
+                    "id": "4ee063c7-36ab-4d2b-99f9-84cba73023f0",
+                    "leftValue": "CONFIRM_REPUBLISH",
+                    "rightValue": "={{ $json.action }}",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "CONFIRM_REPUBLISH"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [880, 16],
+      "id": "97f990b2-082e-4091-9c38-fa7dbef11ba0",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "update payments.paypal_quote_payments\nset hs_status = $1, last_sync_at = now()\nwhere hubspot_quote_id = $2;\n",
+        "options": {
+          "queryReplacement": "={{ [$json.body.hs_status, $json.body.quoteId] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [1536, -288],
+      "id": "74a46fd6-dafe-469d-8271-cae958ea14e2",
+      "name": "Execute a SQL query2",
+      "credentials": {
+        "postgres": { "id": "v9P8JMBGeEUIjnYR", "name": "Postgres account" }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "update payments.paypal_quote_payments\nset sync_status = 'ERROR', last_error_code = 'REPUBLISH_LOOP_DETECTED', last_error_at = now()\nwhere hubspot_quote_id = $1;\n",
+        "options": {
+          "queryReplacement": "={{ $json.body.quoteId }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [1632, 64],
+      "id": "2af77716-af69-469b-8350-86bf79a1f49a",
+      "name": "Execute a SQL query3",
+      "credentials": {
+        "postgres": { "id": "v9P8JMBGeEUIjnYR", "name": "Postgres account" }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "update payments.paypal_quote_payments\nset metadata_fingerprint = $1, quote_snapshot = $2::jsonb, last_sync_at = now()\nwhere hubspot_quote_id = $3;\n",
+        "options": {
+          "queryReplacement": "={{ [$json.body.metadataFingerprint, JSON.stringify($json.body.snapshot), $json.body.quoteId] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [1824, -128],
+      "id": "071d9dce-66fb-431f-ba76-5e81fa7f3d33",
+      "name": "Execute a SQL query4",
+      "credentials": {
+        "postgres": { "id": "v9P8JMBGeEUIjnYR", "name": "Postgres account" }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [1280, 240],
+      "id": "37921a84-c95b-4fa1-94b5-a9026fc52185",
+      "name": "No Operation, do nothing1"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "update payments.paypal_quote_payments\nset processing_lock_id = null, processing_lock_at = null\nwhere hubspot_quote_id = $1;",
+        "options": {
+          "queryReplacement": "={{ $('decideAction').item.json.body.quoteId }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [1744, -288],
+      "id": "19b77b8d-98a3-4b52-87f1-56dd390a4923",
+      "name": "Liberar el lock",
+      "credentials": {
+        "postgres": { "id": "v9P8JMBGeEUIjnYR", "name": "Postgres account" }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "update payments.paypal_quote_payments\nset processing_lock_id = null, processing_lock_at = null\nwhere hubspot_quote_id = $1;",
+        "options": {
+          "queryReplacement": "={{ $('decideAction').item.json.body.quoteId }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [2032, -128],
+      "id": "4b876897-9a62-400c-a601-00128f15accf",
+      "name": "Liberar el lock1",
+      "credentials": {
+        "postgres": { "id": "v9P8JMBGeEUIjnYR", "name": "Postgres account" }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "update payments.paypal_quote_payments\nset processing_lock_id = null, processing_lock_at = null\nwhere hubspot_quote_id = $1;",
+        "options": {
+          "queryReplacement": "={{ $('decideAction').item.json.body.quoteId }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [1808, 64],
+      "id": "858b07df-9ca9-4f80-b452-9248abd66e2a",
+      "name": "Liberar el lock2",
+      "credentials": {
+        "postgres": { "id": "v9P8JMBGeEUIjnYR", "name": "Postgres account" }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [[{ "node": "Execute a SQL query", "type": "main", "index": 0 }]]
+    },
+    "Execute a SQL query": {
+      "main": [[{ "node": "If", "type": "main", "index": 0 }]]
+    },
+    "If": {
+      "main": [
+        [{ "node": "No Operation, do nothing", "type": "main", "index": 0 }],
+        [{ "node": "Execute a SQL query1", "type": "main", "index": 0 }]
+      ]
+    },
+    "Execute a SQL query1": {
+      "main": [[{ "node": "decideAction", "type": "main", "index": 0 }]]
+    },
+    "decideAction": {
+      "main": [[{ "node": "Switch", "type": "main", "index": 0 }]]
+    },
+    "Switch": {
+      "main": [
+        [{ "node": "Execute a SQL query2", "type": "main", "index": 0 }],
+        [{ "node": "Execute a SQL query2", "type": "main", "index": 0 }],
+        [{ "node": "Execute a SQL query2", "type": "main", "index": 0 }],
+        [{ "node": "Execute a SQL query4", "type": "main", "index": 0 }],
+        [{ "node": "Execute a SQL query3", "type": "main", "index": 0 }],
+        [{ "node": "No Operation, do nothing1", "type": "main", "index": 0 }],
+        [{ "node": "No Operation, do nothing1", "type": "main", "index": 0 }],
+        [{ "node": "No Operation, do nothing1", "type": "main", "index": 0 }],
+        [{ "node": "No Operation, do nothing1", "type": "main", "index": 0 }]
+      ]
+    },
+    "Execute a SQL query2": {
+      "main": [[{ "node": "Liberar el lock", "type": "main", "index": 0 }]]
+    },
+    "Execute a SQL query3": {
+      "main": [[{ "node": "Liberar el lock2", "type": "main", "index": 0 }]]
+    },
+    "Execute a SQL query4": {
+      "main": [[{ "node": "Liberar el lock1", "type": "main", "index": 0 }]]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "0e68de8f659654be4b66812f722465abc99c91bc3de9421fcd93c7cc65937d77"
+  }
+}

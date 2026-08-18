@@ -1,0 +1,18 @@
+Si cambia el costo o categoría del producto en el modulo de inventario
+
+A nivel de producto, categoría y costo
+
+Activar revision de la regla que tenga la lista de precios para calcular el precio de venta de ese producto y mostrarlo en odoo y HubSpot
+
+
+consulte el precio de lista de ese producto o también consulte la regla de la categoría con la que uno modifico el costo.
+
+una regla de precio para la categoría all/saleable, 
+
+CUANDO UNO CAMBIA EL COSTO:
+consultar la lista de precios, la regla que tiene esa categoría, y en base a esa regla, calcular esa regla y actualizarla aquí y asi no dependemos de la cotizacion
+
+
+
+
+A nivel de lista de precios
